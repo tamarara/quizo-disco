@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Musik-Quiz Session</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; background: #f4f4f9; color: #222; }
+  .container { width: 100%; max-width: 500px; }
+  h1 { font-size: 22px; margin-bottom: 10px; text-align: center; }
+  .session-badge { text-align: center; font-size: 13px; color: #555; margin-bottom: 15px; }
+  .card { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.08); margin-bottom: 16px; }
+  .video-box { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,.12); background: #000; }
+  .video-box iframe, .video-box #player { width: 100%; height: 100%; }
+  .overlay { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; text-align: center; padding: 15px; z-index: 10; }
+  .hidden { display: none !important; }
+  .timer { font-size: 30px; font-variant-numeric: tabular-nums; margin-top: 10px; color: #555; font-weight: 600; }
+  button.active { background: #28a745; }
+  #btn-pause.active { background: #d39e00; }
+  .controls { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  button { padding: 12px 14px; font-size: 15px; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; background: #222; color: #fff; flex: 1 1 auto; }
+  button:active { transform: scale(.98); }
+  .btn-reveal { background: #007bff; width: 100%; }
+  .btn-next { background: #28a745; width: 100%; }
+  .btn-secondary { background: #6c757d; font-size: 13px; padding: 8px 12px; }
+  input[type="text"], textarea { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0 12px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; }
+  label { font-size: 13px; font-weight: 600; color: #444; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .info-box h2 { margin: 0 0 8px; font-size: 18px; }
+  .info-box p { margin: 0; line-height: 1.5; color: #444; }
+  .error { background: #fdecea; color: #8a1c13; padding: 10px 12px; border-radius: 8px; margin-top: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎵 Musik-Quiz</h1>
+  <div class="session-badge">
+    Sitzungs-ID: <strong id="display-session-id">-</strong> | Runde: <strong id="round-counter">0/0</strong>
+  </div>
+
+  <!-- SETUP -->
+  <div id="setup-panel" class="card">
+    <label for="session-id-input">Sitzungs-ID (bestimmt die Shuffle-Reihenfolge bei Link-Listen)</label>
+    <div class="row">
+      <input type="text" id="session-id-input" placeholder="z. B. SILVESTER26" style="margin:0;">
+      <button type="button" class="btn-secondary" id="btn-random">🎲 Neu</button>
+    </div>
+
+    <div style="margin-top:14px;">
+      <label for="xml-upload">1. Vorhandene XML-Sitzung laden (Reihenfolge bleibt erhalten):</label>
+      <input type="file" id="xml-upload" accept=".xml,application/xml,text/xml" style="margin-top:6px;">
+    </div>
+
+    <div style="margin-top:14px;">
+      <label for="raw-links">2. Oder YouTube-Links, IDs oder einen Playlist-Link einfügen (eine pro Zeile, leer lassen = Demo-Liste):</label>
+      <textarea id="raw-links" rows="4" placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ"></textarea>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px;font-weight:500;">
+        <input type="checkbox" id="random-start"> Zufälliger Audiobeginn (frühestens 30 s vor Ende)
+      </label>
+      <button type="button" id="btn-load-text" style="width:100%;">Liste mischen &amp; starten ▶</button>
+      <div id="status" style="font-size:13px;color:#555;margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- SPIEL -->
+  <div id="game-panel" class="hidden">
+    <div class="video-box">
+      <div id="overlay" class="overlay"><div>❓ Welcher Song ist das?</div><div id="timer" class="timer">0:00</div></div>
+      <div id="player"></div>
+    </div>
+    <div id="error-box" class="error hidden"></div>
+
+    <div class="controls">
+      <button id="btn-play">▶ Play</button>
+      <button id="btn-pause">⏸ Pause</button>
+      <button id="btn-restart">⏮ Start</button>
+      <button class="btn-reveal" id="btn-reveal">👁 Auflösen</button>
+      <button class="btn-next" id="btn-next">⏭ Nächster Song</button>
+    </div>
+
+    <div id="info-box" class="card info-box hidden" style="margin-top:16px;">
+      <div id="info-view">
+        <h2 id="song-title"></h2>
+        <p id="song-artist" style="font-weight:600;margin-bottom:6px;"></p>
+        <p id="song-details"></p>
+        <button type="button" class="btn-secondary" id="btn-edit" style="margin-top:12px;">✏️ Bearbeiten</button>
+      </div>
+      <div id="info-edit" class="hidden">
+        <label for="edit-artist">Interpret</label>
+        <input type="text" id="edit-artist">
+        <label for="edit-title">Titel</label>
+        <input type="text" id="edit-title">
+        <label for="edit-year">Jahr</label>
+        <input type="text" id="edit-year">
+        <label for="edit-infos">Infos</label>
+        <textarea id="edit-infos" rows="3"></textarea>
+        <div class="controls" style="margin-top:0;">
+          <button type="button" class="btn-secondary" id="btn-lookup">🔎 Vorschlag suchen</button>
+          <button type="button" id="btn-save-edit">Speichern</button>
+        </div>
+        <div id="lookup-status" style="font-size:13px;color:#555;margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:20px;">
+      <button class="btn-secondary" id="btn-export">💾 Sitzung als XML speichern</button>
+      <button class="btn-secondary" id="btn-setup">⚙️ Setup / Neue Liste</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+  let player = null;
+  let apiReady = false;     // YouTube-Skript geladen
+  let playerReady = false;  // Player-Instanz hat onReady gemeldet
+  let gameStarted = false;
+  let currentIndex = 0;
+  let sessionId = "";
+  let createdDate = "";
+  let randomStart = false;
+
+  let playlist = [
+    { youtubeId: "dQw4w9WgXcQ", start: 0,  titel: "Rick Astley – Never Gonna Give You Up", infos: "Erschienen 1987. Der weltbekannte Internet-Klassiker." },
+    { youtubeId: "fJ9rUzIMcZQ", start: 15, titel: "Queen – Bohemian Rhapsody", infos: "Erschienen 1975 auf dem Album 'A Night at the Opera'." },
+    { youtubeId: "kJQP7kiw5Fk", start: 0,  titel: "Luis Fonsi – Despacito", infos: "Sommerhit aus dem Jahr 2017." }
+  ];
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- Init ----------
+  window.addEventListener('DOMContentLoaded', () => {
+    generateRandomId();
+    $('btn-random').addEventListener('click', generateRandomId);
+    $('btn-load-text').addEventListener('click', loadFromText);
+    $('xml-upload').addEventListener('change', importXML);
+    $('btn-play').addEventListener('click', () => { if (playerReady) player.playVideo(); });
+    $('btn-pause').addEventListener('click', () => { if (playerReady) player.pauseVideo(); });
+    $('btn-restart').addEventListener('click', restartAudio);
+    $('btn-reveal').addEventListener('click', revealSong);
+    $('btn-next').addEventListener('click', nextSong);
+    $('btn-export').addEventListener('click', exportXML);
+    $('btn-setup').addEventListener('click', toggleSetup);
+    $('btn-edit').addEventListener('click', openEdit);
+    $('btn-save-edit').addEventListener('click', saveEdit);
+    $('btn-lookup').addEventListener('click', lookupSong);
+  });
+
+  // Wird von der YouTube-API global aufgerufen
+  function onYouTubeIframeAPIReady() {
+    apiReady = true;
+    if (gameStarted) ensurePlayer();
+  }
+  window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+  function ensurePlayer() {
+    if (!apiReady || player) return;
+    player = new YT.Player('player', {
+      width: '100%',
+      height: '100%',
+      playerVars: { controls: 1, rel: 0, playsinline: 1, modestbranding: 1 },
+      events: {
+        onReady: () => { playerReady = true; cueCurrent(); },
+        onStateChange: onPlayerStateChange,
+        onError: onPlayerError
+      }
+    });
+  }
+
+  function cueCurrent() {
+    const song = playlist[currentIndex];
+    if (!playerReady || !song) return;
+    player.cueVideoById({ videoId: song.youtubeId, startSeconds: song.start || 0 });
+  }
+
+  // Zufälliger Startpunkt: erst wenn das Video bereit ist (Dauer bekannt), höchstens bis 30 s vor Ende
+  function onPlayerStateChange(e) {
+    const S = YT.PlayerState;
+    $('btn-play').classList.toggle('active', e.data === S.PLAYING);
+    $('btn-pause').classList.toggle('active', e.data === S.PAUSED);
+    if (e.data === S.PLAYING) {
+      startTimer();
+    } else {
+      stopTimer();
+      if (e.data === S.CUED) {
+        $('timer').textContent = "0:00";
+        maybeRandomizeStart(playlist[currentIndex], 0);
+      } else if (e.data === S.PAUSED || e.data === S.ENDED) {
+        updateTimer();
+      }
+    }
+  }
+
+  // ---------- Timer (zählt ab Songstart hoch, steht bei Pause) ----------
+  let timerId = null;
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function updateTimer() {
+    const song = playlist[currentIndex];
+    if (!playerReady || !song) return;
+    $('timer').textContent = fmtTime(player.getCurrentTime() - (song.start || 0));
+  }
+  function startTimer() { stopTimer(); updateTimer(); timerId = setInterval(updateTimer, 250); }
+  function stopTimer() { clearInterval(timerId); timerId = null; }
+
+  function maybeRandomizeStart(song, tries) {
+    if (!randomStart || !song || song._randomized || !playerReady) return;
+    if (playlist[currentIndex] !== song) return; // inzwischen weitergeklickt
+    const dur = player.getDuration();
+    if (!dur) {
+      if (tries < 10) setTimeout(() => maybeRandomizeStart(song, tries + 1), 300);
+      return;
+    }
+    song._randomized = true;
+    const maxStart = Math.floor(dur - 30);
+    song.start = maxStart > 0 ? Math.floor(Math.random() * (maxStart + 1)) : 0;
+    cueCurrent(); // neu laden mit neuem Startpunkt
+  }
+
+  function onPlayerError(e) {
+    const msgs = {
+      2: "Ungültige Video-ID.",
+      5: "Das Video lässt sich in diesem Player nicht abspielen.",
+      100: "Video nicht gefunden oder privat.",
+      101: "Der Besitzer erlaubt kein Einbetten.",
+      150: "Der Besitzer erlaubt kein Einbetten.",
+      153: "Fehlende Referer-Angabe: Datei über https hosten (z. B. GitHub Pages), nicht per file:// öffnen."
+    };
+    const box = $('error-box');
+    box.textContent = "Fehler " + e.data + ": " + (msgs[e.data] || "Unbekannter Fehler.") + " Mit „Nächster Song“ überspringen.";
+    box.classList.remove('hidden');
+  }
+
+  // ---------- Seed-Shuffle ----------
+  function generateRandomId() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let id = "QUIZ-";
+    for (let i = 0; i < 4; i++) id += chars.charAt(Math.floor(Math.random() * chars.length));
+    $('session-id-input').value = id;
+  }
+
+  function createSeededRandom(seedStr) {
+    let h = 1779033703 ^ seedStr.length;
+    for (let i = 0; i < seedStr.length; i++) {
+      h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    return function () {
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleWithSeed(array, seed) {
+    const rng = createSeededRandom(seed);
+    const copy = [...array];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  // ---------- Import (Text) ----------
+  function extractYouTubeId(input) {
+    const t = input.trim();
+    const m = t.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(t) ? t : null;
+  }
+
+  function extractPlaylistId(input) {
+    const m = input.trim().match(/[?&]list=([A-Za-z0-9_-]+)/);
+    return m ? m[1] : null;
+  }
+
+  function newSong(id) {
+    return { youtubeId: id, start: 0, titel: "", infos: "Keine Zusatzinfos hinterlegt.", _auto: true };
+  }
+
+  function waitForApi() {
+    return new Promise((resolve, reject) => {
+      if (apiReady) return resolve();
+      let n = 0;
+      const t = setInterval(() => {
+        if (apiReady) { clearInterval(t); resolve(); }
+        else if (++n > 50) { clearInterval(t); reject(new Error("YouTube-API nicht geladen")); }
+      }, 200);
+    });
+  }
+
+  // Playlist ohne API-Key: ein unsichtbarer Hilfs-Player lädt die Playlist, getPlaylist() liefert die Video-IDs
+  async function fetchPlaylistIds(listId) {
+    await waitForApi();
+    return new Promise((resolve, reject) => {
+      const holder = document.createElement('div');
+      holder.style.cssText = 'position:absolute;left:-9999px;top:0;width:320px;height:180px;';
+      const inner = document.createElement('div');
+      holder.appendChild(inner);
+      document.body.appendChild(holder);
+      let tmp = null, timer = null, done = false, tries = 0;
+      const finish = (ids, err) => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        try { tmp.destroy(); } catch (e) {}
+        holder.remove();
+        if (err) reject(err); else resolve(ids);
+      };
+      const poll = () => {
+        tries++;
+        let ids = [];
+        try { ids = tmp.getPlaylist() || []; } catch (e) {}
+        if (ids.length) finish(ids);
+        else if (tries > 25) finish(null, new Error("Zeitüberschreitung"));
+      };
+      tmp = new YT.Player(inner, {
+        width: 320, height: 180,
+        playerVars: { listType: 'playlist', list: listId, playsinline: 1 },
+        events: {
+          onReady: () => { timer = setInterval(poll, 400); },
+          onError: e => finish(null, new Error("Fehler " + e.data))
+        }
+      });
+    });
+  }
+
+  async function loadFromText() {
+    const raw = $('raw-links').value.trim();
+    const status = $('status');
+    const btn = $('btn-load-text');
+    status.textContent = "";
+    if (raw) {
+      const parsed = [];
+      btn.disabled = true;
+      try {
+        for (const line of raw.split('\n')) {
+          const id = extractYouTubeId(line);
+          if (id) { parsed.push(newSong(id)); continue; }
+          const listId = extractPlaylistId(line);
+          if (listId) {
+            status.textContent = "Lade Playlist …";
+            try {
+              (await fetchPlaylistIds(listId)).forEach(i => parsed.push(newSong(i)));
+            } catch (err) {
+              status.textContent = "Playlist konnte nicht geladen werden (" + err.message + "). Ist sie öffentlich oder nicht gelistet?";
+              return;
+            }
+          }
+        }
+      } finally {
+        btn.disabled = false;
+      }
+      if (!parsed.length) { status.textContent = "Keine gültigen YouTube-Links, IDs oder Playlists gefunden."; return; }
+      parsed.forEach((s, i) => { s.titel = "Song " + (i + 1) + " (" + s.youtubeId + ")"; });
+      playlist = parsed;
+    }
+    status.textContent = "";
+    startSession(true);
+    fetchTitles();
+  }
+
+  // Titel per oEmbed nachladen (nur für Einträge ohne eigenen Titel; Fehler werden ignoriert)
+  async function fetchTitles() {
+    for (const song of playlist) {
+      if (!song._auto) continue;
+      try {
+        const url = "https://www.youtube.com/oembed?format=json&url=" +
+          encodeURIComponent("https://www.youtube.com/watch?v=" + song.youtubeId);
+        const res = await fetch(url);
+        if (!res.ok) {
+          if (res.status === 401) {
+            song._blocked = true; // meist: Einbetten verboten
+            if (playlist[currentIndex] === song) showBlockedWarning();
+          }
+          continue;
+        }
+        const data = await res.json();
+        if (data.title) {
+          song.titel = data.title;
+          delete song._auto;
+          if (playlist[currentIndex] === song && $('info-edit').classList.contains('hidden')) renderInfo(song);
+        }
+      } catch (err) { /* offline oder blockiert: Platzhalter bleibt */ }
+    }
+  }
+
+  // ---------- Spielablauf ----------
+  function startSession(shouldShuffle) {
+    sessionId = $('session-id-input').value.trim() || "DEFAULT";
+    if (!createdDate) createdDate = new Date().toISOString().slice(0, 10);
+    if (shouldShuffle) playlist = shuffleWithSeed(playlist, sessionId);
+    randomStart = $('random-start').checked;
+    currentIndex = 0;
+    $('display-session-id').textContent = sessionId;
+    $('setup-panel').classList.add('hidden');
+    $('game-panel').classList.remove('hidden');
+    gameStarted = true;
+    ensurePlayer();   // falls API schon da; sonst übernimmt onYouTubeIframeAPIReady
+    loadSong(currentIndex);
+  }
+
+  function loadSong(index) {
+    const song = playlist[index];
+    if (!song) return;
+    $('round-counter').textContent = (index + 1) + "/" + playlist.length;
+    $('overlay').classList.remove('hidden');
+    $('info-box').classList.add('hidden');
+    $('error-box').classList.add('hidden');
+    renderInfo(song);
+    stopTimer();
+    $('timer').textContent = "0:00";
+    if (song._blocked) showBlockedWarning();
+    cueCurrent(); // tut nichts, solange der Player noch nicht bereit ist; onReady holt es nach
+  }
+
+  function restartAudio() {
+    if (!playerReady) return;
+    player.seekTo(playlist[currentIndex].start || 0, true);
+    player.playVideo();
+  }
+
+  function revealSong() {
+    $('overlay').classList.add('hidden');
+    $('info-box').classList.remove('hidden');
+  }
+
+  function nextSong() {
+    if (currentIndex + 1 < playlist.length) {
+      currentIndex++;
+      loadSong(currentIndex);
+    } else {
+      alert("Das war der letzte Song dieser Sitzung!");
+    }
+  }
+
+  function toggleSetup() {
+    if (playerReady) player.pauseVideo();
+    $('game-panel').classList.add('hidden');
+    $('setup-panel').classList.remove('hidden');
+  }
+
+  // ---------- Info-Anzeige, Bearbeiten, Suche ----------
+  function renderInfo(song) {
+    $('song-title').textContent = song.titel;
+    const bits = [song.interpret, song.jahr].filter(Boolean);
+    $('song-artist').textContent = bits.join(" · ");
+    $('song-artist').classList.toggle('hidden', !bits.length);
+    $('song-details').textContent = song.infos;
+    $('info-view').classList.remove('hidden');
+    $('info-edit').classList.add('hidden');
+  }
+
+  function showBlockedWarning() {
+    const box = $('error-box');
+    box.textContent = "⚠ Dieses Video erlaubt vermutlich kein Einbetten und lässt sich wohl nicht abspielen. Mit „Nächster Song“ überspringen.";
+    box.classList.remove('hidden');
+  }
+
+  function openEdit() {
+    const s = playlist[currentIndex];
+    $('edit-artist').value = s.interpret || "";
+    $('edit-title').value = s.titel || "";
+    $('edit-year').value = s.jahr || "";
+    $('edit-infos').value = s.infos || "";
+    $('lookup-status').textContent = "";
+    $('info-view').classList.add('hidden');
+    $('info-edit').classList.remove('hidden');
+  }
+
+  function saveEdit() {
+    const s = playlist[currentIndex];
+    s.interpret = $('edit-artist').value.trim();
+    s.titel = $('edit-title').value.trim() || s.titel;
+    s.jahr = $('edit-year').value.trim();
+    s.infos = $('edit-infos').value.trim();
+    delete s._auto;
+    renderInfo(s);
+  }
+
+  // iTunes Search API (ohne Key, per JSONP), liefert Interpret, Titel, Album, Jahr
+  function itunesSearch(term) {
+    return new Promise((resolve, reject) => {
+      const cb = "itunesCb" + Date.now();
+      const sc = document.createElement('script');
+      const cleanup = () => { clearTimeout(t); delete window[cb]; sc.remove(); };
+      const t = setTimeout(() => { cleanup(); reject(new Error("Zeitüberschreitung")); }, 8000);
+      window[cb] = data => { cleanup(); resolve(data.results || []); };
+      sc.onerror = () => { cleanup(); reject(new Error("nicht erreichbar")); };
+      sc.src = "https://itunes.apple.com/search?media=music&entity=song&limit=1&country=DE&term=" +
+        encodeURIComponent(term) + "&callback=" + cb;
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function lookupSong() {
+    const st = $('lookup-status');
+    const term = [$('edit-artist').value, $('edit-title').value].join(" ")
+      .replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!term) { st.textContent = "Erst Interpret oder Titel eintragen."; return; }
+    st.textContent = "Suche …";
+    try {
+      const r = (await itunesSearch(term))[0];
+      if (!r) { st.textContent = "Kein Treffer. Suchbegriff in Interpret/Titel anpassen und nochmal versuchen."; return; }
+      $('edit-artist').value = r.artistName || "";
+      $('edit-title').value = r.trackName || "";
+      $('edit-year').value = (r.releaseDate || "").slice(0, 4);
+      if (r.collectionName && !$('edit-infos').value.trim()) $('edit-infos').value = "Album: " + r.collectionName;
+      st.textContent = "Vorschlag eingetragen. Bitte prüfen (das Jahr kann von einer Neuauflage stammen), dann Speichern.";
+    } catch (err) {
+      st.textContent = "Suche fehlgeschlagen (" + err.message + ").";
+    }
+  }
+
+  // ---------- XML Export ----------
+  function escapeXML(str) {
+    const map = { '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' };
+    return String(str).replace(/[<>&'"]/g, c => map[c]);
+  }
+
+  function exportXML() {
+    let xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<quizSession id="' + escapeXML(sessionId) + '" created="' + escapeXML(createdDate) + '">\n';
+    playlist.forEach(song => {
+      xml += '  <song>\n' +
+        '    <youtubeId>' + escapeXML(song.youtubeId) + '</youtubeId>\n' +
+        '    <start>' + (song.start || 0) + '</start>\n' +
+        '    <interpret>' + escapeXML(song.interpret || "") + '</interpret>\n' +
+        '    <titel>' + escapeXML(song.titel) + '</titel>\n' +
+        '    <jahr>' + escapeXML(song.jahr || "") + '</jahr>\n' +
+        '    <infos>' + escapeXML(song.infos) + '</infos>\n' +
+        '  </song>\n';
+    });
+    xml += '</quizSession>\n';
+
+    const blob = new Blob([xml], { type: "application/xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "musik-quiz-" + sessionId.toLowerCase() + ".xml";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ---------- XML Import ----------
+  function importXML(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const doc = new DOMParser().parseFromString(e.target.result, "text/xml");
+      if (doc.querySelector("parsererror")) { alert("Fehler beim Lesen der XML-Datei. Bitte Format prüfen."); return; }
+      const root = doc.querySelector("quizSession");
+      if (root && root.getAttribute("id")) $('session-id-input').value = root.getAttribute("id");
+      createdDate = (root && root.getAttribute("created")) || "";
+
+      const loaded = [];
+      doc.querySelectorAll("song").forEach(node => {
+        const id = node.querySelector("youtubeId")?.textContent.trim();
+        if (!id) return;
+        loaded.push({
+          youtubeId: id,
+          start: parseInt(node.querySelector("start")?.textContent || "0", 10) || 0,
+          interpret: node.querySelector("interpret")?.textContent || "",
+          titel: node.querySelector("titel")?.textContent || "Unbekannter Titel",
+          jahr: node.querySelector("jahr")?.textContent || "",
+          infos: node.querySelector("infos")?.textContent || ""
+        });
+      });
+      if (!loaded.length) { alert("Keine gültigen <song>-Einträge in der XML gefunden."); return; }
+      playlist = loaded;
+      startSession(false); // gespeicherte Reihenfolge bleibt, die ID ist hier nur ein Label
+    };
+    reader.readAsText(file);
+  }
+</script>
+</body>
+</html>
