@@ -35,10 +35,13 @@
 <body>
 <div class="container">
   <h1>🎵 Musik-Quiz</h1>
-  <a href="quiso-spotisco.html"> -> QUISO spotiSCO</a> 
+  
   <div class="session-badge">
     Sitzungs-ID: <strong id="display-session-id">-</strong> | Runde: <strong id="round-counter">0/0</strong>
   </div>
+<div class="QUISOSPOTISCO">
+  <a href="quiso-spotisco.html" class="btn" style="display:inline-block; text-decoration:none;">→ QUISO spotiSCO</a>
+</div>
 
   <!-- SETUP -->
   <div id="setup-panel" class="card">
@@ -47,7 +50,7 @@
       <input type="text" id="session-id-input" placeholder="z. B. SILVESTER26" style="margin:0;">
       <button type="button" class="btn-secondary" id="btn-random">🎲 Neu</button>
     </div>
-
+    
     <div style="margin-top:14px;">
       <label for="xml-upload">1. Vorhandene XML-Sitzung laden (Reihenfolge bleibt erhalten):</label>
       <input type="file" id="xml-upload" accept=".xml,application/xml,text/xml" style="margin-top:6px;">
