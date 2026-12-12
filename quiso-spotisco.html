@@ -1,0 +1,671 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QUISO-spoti-sco</title>
+  <style>
+    /* Reduzierter Braun / Dieter-Rams-Look: Warmes Offwhite, Weiches Dunkelbraun, Braun-Orange */
+    :root {
+      --bg: #f4f2ed;       /* Warmes Hellgrau/Beige */
+      --w: #fcfbf9;        /* Weiches Weiß */
+      --k: #38322e;        /* Sanftes Dunkelbraun-Anthrazit */
+      --m: #8c857e;        /* Gedämpftes Warmgrau */
+      --acc: #d9531e;      /* Klassisches Braun-Orange */
+      --line: #d6d1c9;     /* Feine Trennlinie */
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--k);
+      font: 15px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+    b, dt, h1, .bar { font-weight: 700; }
+
+    /* Kopfleiste */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      border-bottom: 1px solid var(--k);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--w);
+    }
+    .brand {
+      padding: 10px 18px;
+      border-right: 1px solid var(--k);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand span { color: var(--acc); }
+    .nav {
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: var(--w);
+      padding: 10px 16px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .nav:hover, .nav.on { background: var(--k); color: var(--w); }
+    #status-pill {
+      margin-left: auto;
+      padding: 10px 18px;
+      font-size: 13px;
+      color: var(--m);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--m);
+      display: inline-block;
+    }
+    .dot.on { background: #2e8540; }
+
+    /* Hauptbereich & Fenster */
+    main { max-width: 560px; margin: 0 auto; padding: 28px 16px; }
+    .win {
+      border: 1px solid var(--k);
+      box-shadow: 3px 3px 0 rgba(56, 50, 46, 0.14);
+      background: var(--w);
+      margin-bottom: 24px;
+    }
+    .bar {
+      margin: 0;
+      height: 24px;
+      line-height: 22px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: center;
+      border-bottom: 1px solid var(--k);
+      background: repeating-linear-gradient(var(--line) 0 1px, var(--w) 1px 4px);
+    }
+    .bar span { background: var(--w); padding: 0 12px; color: var(--k); }
+    .body { padding: 20px; }
+
+    /* Bedienelemente */
+    .btn {
+      border: 1px solid var(--k);
+      background: var(--w);
+      padding: 9px 15px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+    .btn:hover { background: var(--k); color: var(--w); }
+    .pri {
+      background: var(--acc);
+      border-color: var(--acc);
+      color: #fff;
+    }
+    .pri:hover { background: var(--k); border-color: var(--k); color: var(--w); }
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .btns .btn { flex: 1 1 auto; text-align: center; }
+    .btns .full { width: 100%; flex-basis: 100%; }
+
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--m); margin-bottom: 12px; }
+    input[type="text"], input[type="number"], textarea {
+      border: 1px solid var(--k);
+      border-radius: 0;
+      background: var(--bg);
+      padding: 9px 11px;
+      width: 100%;
+    }
+    input:focus, textarea:focus { background: var(--w); }
+    .row { display: flex; gap: 8px; align-items: stretch; }
+    .row input { flex: 1; }
+    hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+
+    /* Quiz-Cover & Overlay */
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid var(--k);
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 4;
+    }
+    .overlay-dial {
+      width: 64px;
+      height: 64px;
+      border: 1px solid var(--k);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      background: var(--w);
+    }
+    .overlay-sub { font-size: 13px; color: var(--m); margin-top: 4px; }
+
+    /* Auflösungs-Tabelle (dl wie im Katalog) */
+    dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 16px;
+      margin: 16px 0 0 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+    }
+    dt { color: var(--m); font-weight: 400; }
+    dd { margin: 0; font-weight: 700; }
+
+    /* Editor-Liste */
+    .item {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    .hidden { display: none !important; }
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--k);
+      color: var(--w);
+      padding: 8px 18px;
+      border: 1px solid var(--k);
+      font-size: 13px;
+      display: none;
+      z-index: 30;
+    }
+    @media(max-width: 520px) {
+      #status-pill { margin-left: 0; width: 100%; border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">braun<span>/</span>quiz</div>
+  <button class="nav on" id="nav-play" onclick="switchView('play')">Wiedergabe</button>
+  <button class="nav" id="nav-setup" onclick="switchView('setup')">Setup &amp; XML</button>
+  <button class="nav" id="nav-edit" onclick="switchView('edit')">Liste</button>
+  <div id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Getrennt</span></div>
+</header>
+
+<main>
+  <!-- 1. WIEDERGABE-FENSTER -->
+  <section id="view-play" class="win">
+    <p class="bar"><span id="bar-title">Quiz-Player</span></p>
+    <div class="body">
+      <div id="no-session-hint">
+        <p style="margin-top:0; color:var(--m);">Keine aktive Session geladen.</p>
+        <div class="btns">
+          <button class="btn pri" onclick="switchView('setup')">Spotify verbinden / Playlist wählen</button>
+        </div>
+      </div>
+
+      <div id="active-player" class="hidden">
+        <div class="stage">
+          <div id="overlay" class="overlay">
+            <div class="overlay-dial">?</div>
+            <b>Titel verdeckt</b>
+            <span class="overlay-sub" id="round-info">Track 1 von 1</span>
+          </div>
+          <img id="album-cover" src="" alt="Cover">
+        </div>
+
+        <dl id="reveal-info" class="hidden">
+          <dt>Titel</dt><dd id="song-title">-</dd>
+          <dt>Interpret</dt><dd id="song-artist">-</dd>
+          <dt>Jahr</dt><dd id="song-year">-</dd>
+          <dt id="note-label" class="hidden">Notiz</dt><dd id="song-note" class="hidden">-</dd>
+        </dl>
+
+        <div class="btns">
+          <button class="btn" onclick="spotifyPlay()">▶ Play</button>
+          <button class="btn" onclick="spotifyPause()">⏸ Pause</button>
+          <button class="btn" onclick="spotifyRestart()">⏮ Start</button>
+          <button class="btn pri full" onclick="revealSong()">Auflösen</button>
+          <button class="btn full" onclick="nextSong()">Nächster Titel →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. SETUP & XML-FENSTER -->
+  <section id="view-setup" class="win hidden">
+    <p class="bar"><span>Konfiguration &amp; Import</span></p>
+    <div class="body">
+      <div id="login-box">
+        <p style="margin-top:0; font-size:14px;">Verbinde deinen Spotify-Account (Premium erforderlich), um Playlists zu laden und dein aktives Gerät zu steuern.</p>
+        <button class="btn pri" onclick="loginWithSpotify()">Mit Spotify verbinden</button>
+        <hr>
+      </div>
+
+      <label>Öffentliche Spotify-Playlist einlesen
+        <div class="row">
+          <input type="text" id="playlist-url" placeholder="https://spotify.com...">
+          <button class="btn pri" onclick="importSpotifyPlaylist()">Laden</button>
+        </div>
+      </label>
+
+      <hr>
+
+      <label>GitHub-Session laden (<code>src/[name].xml</code>)
+        <div class="row">
+          <input type="text" id="github-name" placeholder="z.B. christmas26">
+          <button class="btn" onclick="loadFromGitHub()">Laden</button>
+        </div>
+      </label>
+
+      <label>Lokale XML-Datei öffnen
+        <input type="file" id="xml-file" accept=".xml" onchange="importLocalXML(event)">
+      </label>
+
+      <hr>
+
+      <div class="btns">
+        <button class="btn" onclick="exportXML()">💾 Aktuelle Liste als XML exportieren</button>
+        <button class="btn" id="btn-logout" onclick="logout()">Spotify trennen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. LISTEN-EDITOR -->
+  <section id="view-edit" class="win hidden">
+    <p class="bar"><span>Titelliste (<span id="edit-count">0</span>)</span></p>
+    <div class="body">
+      <div class="btns" style="margin-top:0; margin-bottom:16px;">
+        <button class="btn" onclick="reshuffleTracks()">🔀 Neu mischen</button>
+Use code with caution.
+💾 Als XML speichern
+
+
+
+// =========================================================================
+// HIER DEINE CLIENT-ID AUS DEM SPOTIFY DEVELOPER DASHBOARD EINTRAGEN
+// =========================================================================
+const CLIENT_ID = "DEINE_SPOTIFY_CLIENT_ID_HIER_EINTRAGEN";
+const REDIRECT_URI = window.location.origin + window.location.pathname;
+const SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private";
+let tracks = [];
+let currentIndex = 0;
+let sessionName = "session";
+function toast(msg) {
+const el = document.getElementById('toast');
+el.textContent = msg;
+el.style.display = 'block';
+clearTimeout(el._t);
+el._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+function switchView(view) {
+['play', 'setup', 'edit'].forEach(v => {
+document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+document.getElementById('nav-' + v).classList.toggle('on', v === view);
+});
+if (view === 'edit') renderEditor();
+}
+// --- SPOTIFY PKCE AUTH ---
+function generateRandomString(len) {
+const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+return Array.from(crypto.getRandomValues(new Uint8Array(len)), x => chars[x % chars.length]).join('');
+}
+async function sha256(plain) {
+return crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
+}
+function base64encode(buf) {
+return btoa(String.fromCharCode(...new Uint8Array(buf)))
+.replace(/=/g, '').replace(/+/g, '-').replace(///g, '_');
+}
+async function loginWithSpotify() {
+if (CLIENT_ID === "DEINE_SPOTIFY_CLIENT_ID_HIER_EINTRAGEN") {
+alert("Bitte trage zuerst deine Spotify Client ID oben im Code ein.");
+return;
+}
+const verifier = generateRandomString(64);
+const challenge = base64encode(await sha256(verifier));
+localStorage.setItem('sp_verifier', verifier);
+const url = new URL("spotify.com");
+url.searchParams.set("response_type", "code");
+url.searchParams.set("client_id", CLIENT_ID);
+url.searchParams.set("scope", SCOPES);
+url.searchParams.set("code_challenge_method", "S256");
+url.searchParams.set("code_challenge", challenge);
+url.searchParams.set("redirect_uri", REDIRECT_URI);
+window.location.href = url.toString();
+}
+async function exchangeCode(code) {
+const verifier = localStorage.getItem('sp_verifier');
+const res = await fetch("spotify.com", {
+method: "POST",
+headers: { "Content-Type": "application/x-www-form-urlencoded" },
+body: new URLSearchParams({
+client_id: CLIENT_ID,
+grant_type: "authorization_code",
+code: code,
+redirect_uri: REDIRECT_URI,
+code_verifier: verifier
+})
+});
+const data = await res.json();
+if (data.access_token) {
+localStorage.setItem('sp_token', data.access_token);
+localStorage.setItem('sp_exp', Date.now() + data.expires_in * 1000);
+window.history.replaceState({}, document.title, REDIRECT_URI + window.location.hash);
+updateAuthUI();
+toast("Mit Spotify verbunden");
+checkHash();
+}
+}
+function getToken() {
+const t = localStorage.getItem('sp_token');
+const exp = localStorage.getItem('sp_exp');
+return (t && exp && Date.now() < Number(exp)) ? t : null;
+}
+function logout() {
+localStorage.removeItem('sp_token');
+localStorage.removeItem('sp_exp');
+updateAuthUI();
+toast("Spotify getrennt");
+}
+function updateAuthUI() {
+const connected = !!getToken();
+document.getElementById('status-dot').classList.toggle('on', connected);
+document.getElementById('status-text').textContent = connected ? "Spotify bereit" : "Nicht verbunden";
+document.getElementById('login-box').classList.toggle('hidden', connected);
+document.getElementById('btn-logout').classList.toggle('hidden', !connected);
+}
+// --- INITIALISIERUNG & URL-HASH ---
+window.addEventListener('DOMContentLoaded', () => {
+const params = new URLSearchParams(window.location.search);
+if (params.get('code')) {
+exchangeCode(params.get('code'));
+} else {
+updateAuthUI();
+checkHash();
+}
+});
+window.addEventListener('hashchange', checkHash);
+function checkHash() {
+const hash = window.location.hash.replace('#', '').trim();
+if (hash) {
+document.getElementById('github-name').value = hash;
+fetchGitHubXML(hash);
+} else if (!getToken()) {
+switchView('setup');
+}
+}
+// --- PLAYLIST IMPORT ---
+function shuffle(arr) {
+const a = [...arr];
+for (let i = a.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[a[i], a[j]] = [a[j], a[i]];
+}
+return a;
+}
+async function importSpotifyPlaylist() {
+const token = getToken();
+if (!token) {
+toast("Bitte zuerst mit Spotify verbinden");
+return;
+}
+const url = document.getElementById('playlist-url').value.trim();
+const match = url.match(/playlist/([a-zA-Z0-9]+)/);
+if (!match) {
+alert("Bitte gültigen Spotify-Playlist-Link eingeben.");
+return;
+}
+const res = await fetch(https://spotify.com{match[1]}/tracks?limit=100, {
+headers: { Authorization: Bearer ${token} }
+});
+const data = await res.json();
+if (!data.items) {
+alert("Playlist konnte nicht geladen werden.");
+return;
+}
+const loaded = data.items
+.filter(x => x.track && x.track.uri)
+.map(x => ({
+uri: x.track.uri,
+start: 0,
+title: x.track.name,
+artist: x.track.artists.map(a => a.name).join(", "),
+year: (x.track.album.release_date || "").slice(0, 4),
+cover: x.track.album.images?.[0]?.url || "",
+note: ""
+}));
+if (loaded.length === 0) return;
+sessionName = "spotify-playlist";
+startSession(shuffle(loaded));
+}
+// --- GITHUB SRC & XML ---
+async function fetchGitHubXML(rawName) {
+const clean = rawName.replace(/[^a-zA-Z0-9_-]/g, '');
+if (!clean) return;
+try {
+const res = await fetch(./src/${clean}.xml, { cache: 'no-store' });
+if (!res.ok) {
+toast(src/${clean}.xml nicht gefunden);
+switchView('setup');
+return;
+}
+parseXML(await res.text(), clean);
+} catch (e) {
+toast("Fehler beim Laden der XML");
+}
+}
+function loadFromGitHub() {
+const name = document.getElementById('github-name').value.trim();
+if (!name) return;
+window.location.hash = name;
+fetchGitHubXML(name);
+}
+function importLocalXML(ev) {
+const file = ev.target.files[0];
+if (!file) return;
+const clean = file.name.replace(/.xml$/i, '').replace(/[^a-zA-Z0-9_-]/g, '') || "import";
+const reader = new FileReader();
+reader.onload = e => parseXML(e.target.result, clean);
+reader.readAsText(file);
+}
+function parseXML(xmlText, name) {
+const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+if (doc.querySelector("parsererror")) {
+alert("XML-Datei ist fehlerhaft.");
+return;
+}
+const loaded = [];
+doc.querySelectorAll("song").forEach(node => {
+const uri = node.querySelector("spotifyUri")?.textContent.trim();
+if (uri) {
+loaded.push({
+uri,
+start: parseInt(node.querySelector("start")?.textContent || "0", 10),
+title: node.querySelector("titel")?.textContent || "Unbekannt",
+artist: node.querySelector("interpret")?.textContent || "-",
+year: node.querySelector("jahr")?.textContent || "",
+cover: node.querySelector("cover")?.textContent || "",
+note: node.querySelector("infos")?.textContent || ""
+});
+}
+});
+if (loaded.length === 0) {
+alert("Keine gültigen -Einträge in der XML gefunden.");
+return;
+}
+sessionName = name;
+startSession(shuffle(loaded));
+}
+function escapeXML(s) {
+return String(s).replace(/[<>&'"]/g, c => ({'<':'<','>':'>','&':'&',"'":''','"':'"'}[c]));
+}
+function exportXML() {
+if (tracks.length === 0) return;
+let xml = <?xml version="1.0" encoding="UTF-8"?>\n<quizSession id="${escapeXML(sessionName)}">\n;
+tracks.forEach(t => {
+xml +=   <song>\n;
+xml +=     <spotifyUri>${escapeXML(t.uri)}</spotifyUri>\n;
+xml +=     <start>${t.start || 0}</start>\n;
+xml +=     <titel>${escapeXML(t.title)}</titel>\n;
+xml +=     <interpret>${escapeXML(t.artist)}</interpret>\n;
+xml +=     <jahr>${escapeXML(t.year)}</jahr>\n;
+xml +=     <cover>${escapeXML(t.cover)}</cover>\n;
+xml +=     <infos>${escapeXML(t.note)}</infos>\n;
+xml +=   </song>\n;
+});
+xml += </quizSession>;
+const a = document.createElement("a");
+a.href = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+a.download = ${sessionName}.xml;
+a.click();
+}
+// --- PLAYER STEUERUNG ---
+function startSession(list) {
+tracks = list;
+currentIndex = 0;
+document.getElementById('bar-title').textContent = Session: #${sessionName};
+document.getElementById('no-session-hint').classList.add('hidden');
+document.getElementById('active-player').classList.remove('hidden');
+switchView('play');
+prepareTrack(0, true);
+}
+async function prepareTrack(idx, autoPlay = false) {
+const t = tracks[idx];
+if (!t) return;
+document.getElementById('overlay').classList.remove('hidden');
+document.getElementById('reveal-info').classList.add('hidden');
+document.getElementById('round-info').textContent = Track ${idx + 1} von ${tracks.length};
+document.getElementById('album-cover').src = t.cover || "";
+document.getElementById('song-title').textContent = t.title;
+document.getElementById('song-artist').textContent = t.artist;
+document.getElementById('song-year').textContent = t.year || "—";
+const hasNote = !!t.note;
+document.getElementById('note-label').classList.toggle('hidden', !hasNote);
+document.getElementById('song-note').classList.toggle('hidden', !hasNote);
+document.getElementById('song-note').textContent = t.note;
+if (autoPlay) {
+await startTrackOnSpotify(t);
+}
+}
+async function startTrackOnSpotify(t) {
+const token = getToken();
+if (!token) {
+toast("Bitte unter 'Setup' mit Spotify verbinden");
+return;
+}
+const res = await fetch("spotify.com", {
+method: "PUT",
+headers: { Authorization: Bearer ${token}, "Content-Type": "application/json" },
+body: JSON.stringify({
+uris: [t.uri],
+position_ms: (t.start || 0) * 1000
+})
+});
+if (res.status === 404) {
+alert("Kein aktives Spotify-Gerät gefunden. Bitte öffne kurz die Spotify-App auf deinem Gerät.");
+}
+}
+async function spotifyPlay() {
+const token = getToken();
+if (!token) return;
+// Prüfen, ob schon der richtige Track läuft oder neu gestartet werden muss
+const stateRes = await fetch("spotify.com", {
+headers: { Authorization: Bearer ${token} }
+});
+if (stateRes.status === 200) {
+const state = await stateRes.json();
+if (state.item && state.item.uri === tracks[currentIndex].uri) {
+await fetch("spotify.com", {
+method: "PUT",
+headers: { Authorization: Bearer ${token} }
+});
+return;
+}
+}
+await startTrackOnSpotify(tracks[currentIndex]);
+}
+async function spotifyPause() {
+const token = getToken();
+if (!token) return;
+await fetch("spotify.com", {
+method: "PUT",
+headers: { Authorization: Bearer ${token} }
+});
+}
+async function spotifyRestart() {
+await startTrackOnSpotify(tracks[currentIndex]);
+}
+function revealSong() {
+document.getElementById('overlay').classList.add('hidden');
+document.getElementById('reveal-info').classList.remove('hidden');
+}
+function nextSong() {
+if (currentIndex + 1 < tracks.length) {
+currentIndex++;
+prepareTrack(currentIndex, true);
+} else {
+toast("Ende der Playlist erreicht");
+}
+}
+// --- EDITOR ---
+function reshuffleTracks() {
+if (tracks.length < 2) return;
+tracks = shuffle(tracks);
+currentIndex = 0;
+renderEditor();
+toast("Liste neu gemischt");
+}
+function renderEditor() {
+document.getElementById('edit-count').textContent = tracks.length;
+const box = document.getElementById('edit-list');
+box.innerHTML = "";
+tracks.forEach((t, i) => {
+const div = document.createElement('div');
+div.className = 'item';
+div.innerHTML = <div class="item-top"> <b>${i + 1}. ${t.title} — ${t.artist}</b> <button class="btn btn-sm" onclick="removeTrack(${i})">Entfernen</button> </div> <div class="row"> <input type="number" min="0" style="max-width:90px;" value="${t.start || 0}" placeholder="Start (s)" onchange="tracks[${i}].start=parseInt(this.value||0,10)"> <input type="text" value="${t.note.replace(/"/g, '&quot;')}" placeholder="Optionale Notiz für Auflösung..." onchange="tracks[${i}].note=this.value"> </div>;
+box.appendChild(div);
+});
+}
+function removeTrack(i) {
+if (tracks.length <= 1) return;
+tracks.splice(i, 1);
+renderEditor();
+}
