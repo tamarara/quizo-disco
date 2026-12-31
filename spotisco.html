@@ -4,43 +4,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>QUISO-spoti-sco</title>
+  <title>sp0tisco</title>
   <style>
-    /* Reduzierter Braun / Dieter-Rams-Look: Warmes Offwhite, Weiches Dunkelbraun, Braun-Orange */
+    /* Warmes Offwhite */
     :root {
       --bg: #f4f2ed;       /* Warmes Hellgrau/Beige */
       --w: #fcfbf9;        /* Weiches Weiß */
       --k: #38322e;        /* Sanftes Dunkelbraun-Anthrazit */
       --m: #8c857e;        /* Gedämpftes Warmgrau */
-      --acc: #d9531e;      /* Klassisches Braun-Orange */
-      --line: #d6d1c9;     /* Feine Trennlinie */
+      --acc: #50c2a3;      /* Klassisches Braun-Orange */
+      --line: #a3a3a3;     /* Feine Trennlinie */
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; color: #8c857e; }
     body {
       margin: 0;
       background: var(--bg);
-      color: var(--k);
-      font: 15px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
-      -webkit-font-smoothing: antialiased;
+      color: #242121;
+      font 13px/1.5;
+      font-weight: 300;
+      font-family: Consolas, "Courier New", monospace;
+      /*font: 15px/1.5 Cutive Mono, "Noto Sans Mono", Consolas, sans-serif;*/
+      /*-webkit-font-smoothing: antialiased;*/
+      text-align: center;
     }
     button, input, select, textarea { font: inherit; color: inherit; }
-    :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-    b, dt, h1, .bar { font-weight: 700; }
+    :focus-visible { outline: 0px solid var(--acc); outline-offset: 0px; }
+    b, dt, h1, .bar { font-weight: 400; }
 
     /* Kopfleiste */
     header {
       display: flex;
       flex-wrap: wrap;
       align-items: stretch;
-      border-bottom: 1px solid var(--k);
+      border-bottom: 0px solid var(--k);
       position: sticky;
       top: 0;
       z-index: 10;
       background: var(--w);
     }
     .brand {
-      padding: 10px 18px;
+      padding: 10px 12px;
       border-right: 1px solid var(--k);
+      font-size: 13px;
+      align-content: center;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -49,57 +55,64 @@
       border: 0;
       border-right: 1px solid var(--line);
       background: var(--w);
-      padding: 10px 16px;
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 10px 15px;
       cursor: pointer;
-      font-size: 14px;
+      font-size: 16px;
     }
     .nav:hover, .nav.on { background: var(--k); color: var(--w); }
     #status-pill {
       margin-left: auto;
-      padding: 10px 18px;
-      font-size: 13px;
+      padding: 10px 15px;
+      font-size: 10px;
       color: var(--m);
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
     .dot {
-      width: 8px;
+      width:8px;
       height: 8px;
-      border-radius: 50%;
+      border-radius: 60%;
       background: var(--m);
       display: inline-block;
     }
-    .dot.on { background: #2e8540; }
+    .dot.on { background: #349e4a; }
 
     /* Hauptbereich & Fenster */
-    main { max-width: 560px; margin: 0 auto; padding: 28px 16px; }
+    main { max-width: 540px; margin: 0 auto; padding: 18px 10px; }
     .win {
       border: 1px solid var(--k);
       box-shadow: 3px 3px 0 rgba(56, 50, 46, 0.14);
       background: var(--w);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .bar {
       margin: 0;
-      height: 24px;
-      line-height: 22px;
-      font-size: 12px;
+      height: 28px;
+      line-height: 28px;
+      font-size: 14px;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      text-align: center;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+     text-align: center;
       border-bottom: 1px solid var(--k);
-      background: repeating-linear-gradient(var(--line) 0 1px, var(--w) 1px 4px);
+      background: repeating-linear-gradient(var(--line) 0 1px, var(--w) 0px 14px);
     }
-    .bar span { background: var(--w); padding: 0 12px; color: var(--k); }
-    .body { padding: 20px; }
+    .bar span { background: var(--w); padding: 0 20px; color: var(--k); }
+    .body { padding: 18px; }
 
     /* Bedienelemente */
     .btn {
       border: 1px solid var(--k);
       background: var(--w);
-      padding: 9px 15px;
-      font-weight: 700;
+      padding: 10px 20px;
+      padding-top: 11px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
       font-size: 14px;
       cursor: pointer;
       transition: background 0.12s, color 0.12s;
@@ -222,22 +235,22 @@
 <body>
 
 <header>
-  <div class="brand">braun<span>/</span>quiz</div>
-  <button class="nav on" id="nav-play" onclick="switchView('play')">Wiedergabe</button>
-  <button class="nav" id="nav-setup" onclick="switchView('setup')">Setup &amp; XML</button>
+  <div class="brand">sp<span>0</span>tisco</div>
+  <button class="nav on" id="nav-play" onclick="switchView('play')">Play</button>
+  <button class="nav" id="nav-setup" onclick="switchView('setup')">Setup</button>
   <button class="nav" id="nav-edit" onclick="switchView('edit')">Liste</button>
-  <div id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Getrennt</span></div>
+  <div id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">disc0/nnected</span></div>
 </header>
 
 <main>
   <!-- 1. WIEDERGABE-FENSTER -->
   <section id="view-play" class="win">
-    <p class="bar"><span id="bar-title">Quiz-Player</span></p>
+    <p class="bar"><span id="bar-title">Player</span></p>
     <div class="body">
       <div id="no-session-hint">
-        <p style="margin-top:0; color:var(--m);">Keine aktive Session geladen.</p>
+        <p style="margin-top:0; color: #38322e">Keine aktive Session geladen.</p>
         <div class="btns">
-          <button class="btn pri" onclick="switchView('setup')">Spotify verbinden / Playlist wählen</button>
+          <button class="btn pri" onclick="switchView('setup')">connect & play</button>
         </div>
       </div>
 
