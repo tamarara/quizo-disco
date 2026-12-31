@@ -327,358 +327,239 @@
     <div class="body">
       <div class="btns" style="margin-top:0; margin-bottom:16px;">
         <button class="btn" onclick="reshuffleTracks()">🔀 Neu mischen</button>
-Use code with caution.
-💾 Als XML speichern
+<script>
+  // =========================================================================
+  // HIER DEINE CLIENT-ID AUS DEM SPOTIFY DEVELOPER DASHBOARD EINTRAGEN
+  // =========================================================================
+  const CLIENT_ID = "1c87c7e298ac4942809aed86f55b1bcc";
+  const REDIRECT_URI = window.location.origin + window.location.pathname;
+  const SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private";
 
+  let tracks = [];
+  let currentIndex = 0;
 
+  // --- SPOTIFY OAUTH PKCE LOGIN (OHNE SERVER) ---
+  function generateRandomString(length) {
+    const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const values = crypto.getRandomValues(new Uint8Array(length));
+    return values.reduce((acc, x) => acc + possible[x % possible.length], "");
+  }
 
-// =========================================================================
-// HIER DEINE CLIENT-ID AUS DEM SPOTIFY DEVELOPER DASHBOARD EINTRAGEN
-// =========================================================================
-const CLIENT_ID = "DEINE_SPOTIFY_CLIENT_ID_HIER_EINTRAGEN";
-const REDIRECT_URI = window.location.origin + window.location.pathname;
-const SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private";
-let tracks = [];
-let currentIndex = 0;
-let sessionName = "session";
-function toast(msg) {
-const el = document.getElementById('toast');
-el.textContent = msg;
-el.style.display = 'block';
-clearTimeout(el._t);
-el._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
-}
-function switchView(view) {
-['play', 'setup', 'edit'].forEach(v => {
-document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
-document.getElementById('nav-' + v).classList.toggle('on', v === view);
-});
-if (view === 'edit') renderEditor();
-}
-// --- SPOTIFY PKCE AUTH ---
-function generateRandomString(len) {
-const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-return Array.from(crypto.getRandomValues(new Uint8Array(len)), x => chars[x % chars.length]).join('');
-}
-async function sha256(plain) {
-return crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
-}
-function base64encode(buf) {
-return btoa(String.fromCharCode(...new Uint8Array(buf)))
-.replace(/=/g, '').replace(/+/g, '-').replace(///g, '_');
-}
-async function loginWithSpotify() {
-if (CLIENT_ID === "DEINE_SPOTIFY_CLIENT_ID_HIER_EINTRAGEN") {
-alert("Bitte trage zuerst deine Spotify Client ID oben im Code ein.");
-return;
-}
-const verifier = generateRandomString(64);
-const challenge = base64encode(await sha256(verifier));
-localStorage.setItem('sp_verifier', verifier);
-const url = new URL("spotify.com");
-url.searchParams.set("response_type", "code");
-url.searchParams.set("client_id", CLIENT_ID);
-url.searchParams.set("scope", SCOPES);
-url.searchParams.set("code_challenge_method", "S256");
-url.searchParams.set("code_challenge", challenge);
-url.searchParams.set("redirect_uri", REDIRECT_URI);
-window.location.href = url.toString();
-}
-async function exchangeCode(code) {
-const verifier = localStorage.getItem('sp_verifier');
-const res = await fetch("spotify.com", {
-method: "POST",
-headers: { "Content-Type": "application/x-www-form-urlencoded" },
-body: new URLSearchParams({
-client_id: CLIENT_ID,
-grant_type: "authorization_code",
-code: code,
-redirect_uri: REDIRECT_URI,
-code_verifier: verifier
-})
-});
-const data = await res.json();
-if (data.access_token) {
-localStorage.setItem('sp_token', data.access_token);
-localStorage.setItem('sp_exp', Date.now() + data.expires_in * 1000);
-window.history.replaceState({}, document.title, REDIRECT_URI + window.location.hash);
-updateAuthUI();
-toast("Mit Spotify verbunden");
-checkHash();
-}
-}
-function getToken() {
-const t = localStorage.getItem('sp_token');
-const exp = localStorage.getItem('sp_exp');
-return (t && exp && Date.now() < Number(exp)) ? t : null;
-}
-function logout() {
-localStorage.removeItem('sp_token');
-localStorage.removeItem('sp_exp');
-updateAuthUI();
-toast("Spotify getrennt");
-}
-function updateAuthUI() {
-const connected = !!getToken();
-document.getElementById('status-dot').classList.toggle('on', connected);
-document.getElementById('status-text').textContent = connected ? "Spotify bereit" : "Nicht verbunden";
-document.getElementById('login-box').classList.toggle('hidden', connected);
-document.getElementById('btn-logout').classList.toggle('hidden', !connected);
-}
-// --- INITIALISIERUNG & URL-HASH ---
-window.addEventListener('DOMContentLoaded', () => {
-const params = new URLSearchParams(window.location.search);
-if (params.get('code')) {
-exchangeCode(params.get('code'));
-} else {
-updateAuthUI();
-checkHash();
-}
-});
-window.addEventListener('hashchange', checkHash);
-function checkHash() {
-const hash = window.location.hash.replace('#', '').trim();
-if (hash) {
-document.getElementById('github-name').value = hash;
-fetchGitHubXML(hash);
-} else if (!getToken()) {
-switchView('setup');
-}
-}
-// --- PLAYLIST IMPORT ---
-function shuffle(arr) {
-const a = [...arr];
-for (let i = a.length - 1; i > 0; i--) {
-const j = Math.floor(Math.random() * (i + 1));
-[a[i], a[j]] = [a[j], a[i]];
-}
-return a;
-}
-async function importSpotifyPlaylist() {
-const token = getToken();
-if (!token) {
-toast("Bitte zuerst mit Spotify verbinden");
-return;
-}
-const url = document.getElementById('playlist-url').value.trim();
-const match = url.match(/playlist/([a-zA-Z0-9]+)/);
-if (!match) {
-alert("Bitte gültigen Spotify-Playlist-Link eingeben.");
-return;
-}
-const res = await fetch(https://spotify.com{match[1]}/tracks?limit=100, {
-headers: { Authorization: Bearer ${token} }
-});
-const data = await res.json();
-if (!data.items) {
-alert("Playlist konnte nicht geladen werden.");
-return;
-}
-const loaded = data.items
-.filter(x => x.track && x.track.uri)
-.map(x => ({
-uri: x.track.uri,
-start: 0,
-title: x.track.name,
-artist: x.track.artists.map(a => a.name).join(", "),
-year: (x.track.album.release_date || "").slice(0, 4),
-cover: x.track.album.images?.[0]?.url || "",
-note: ""
-}));
-if (loaded.length === 0) return;
-sessionName = "spotify-playlist";
-startSession(shuffle(loaded));
-}
-// --- GITHUB SRC & XML ---
-async function fetchGitHubXML(rawName) {
-const clean = rawName.replace(/[^a-zA-Z0-9_-]/g, '');
-if (!clean) return;
-try {
-const res = await fetch(./src/${clean}.xml, { cache: 'no-store' });
-if (!res.ok) {
-toast(src/${clean}.xml nicht gefunden);
-switchView('setup');
-return;
-}
-parseXML(await res.text(), clean);
-} catch (e) {
-toast("Fehler beim Laden der XML");
-}
-}
-function loadFromGitHub() {
-const name = document.getElementById('github-name').value.trim();
-if (!name) return;
-window.location.hash = name;
-fetchGitHubXML(name);
-}
-function importLocalXML(ev) {
-const file = ev.target.files[0];
-if (!file) return;
-const clean = file.name.replace(/.xml$/i, '').replace(/[^a-zA-Z0-9_-]/g, '') || "import";
-const reader = new FileReader();
-reader.onload = e => parseXML(e.target.result, clean);
-reader.readAsText(file);
-}
-function parseXML(xmlText, name) {
-const doc = new DOMParser().parseFromString(xmlText, "text/xml");
-if (doc.querySelector("parsererror")) {
-alert("XML-Datei ist fehlerhaft.");
-return;
-}
-const loaded = [];
-doc.querySelectorAll("song").forEach(node => {
-const uri = node.querySelector("spotifyUri")?.textContent.trim();
-if (uri) {
-loaded.push({
-uri,
-start: parseInt(node.querySelector("start")?.textContent || "0", 10),
-title: node.querySelector("titel")?.textContent || "Unbekannt",
-artist: node.querySelector("interpret")?.textContent || "-",
-year: node.querySelector("jahr")?.textContent || "",
-cover: node.querySelector("cover")?.textContent || "",
-note: node.querySelector("infos")?.textContent || ""
-});
-}
-});
-if (loaded.length === 0) {
-alert("Keine gültigen -Einträge in der XML gefunden.");
-return;
-}
-sessionName = name;
-startSession(shuffle(loaded));
-}
-function escapeXML(s) {
-return String(s).replace(/[<>&'"]/g, c => ({'<':'<','>':'>','&':'&',"'":''','"':'"'}[c]));
-}
-function exportXML() {
-if (tracks.length === 0) return;
-let xml = <?xml version="1.0" encoding="UTF-8"?>\n<quizSession id="${escapeXML(sessionName)}">\n;
-tracks.forEach(t => {
-xml +=   <song>\n;
-xml +=     <spotifyUri>${escapeXML(t.uri)}</spotifyUri>\n;
-xml +=     <start>${t.start || 0}</start>\n;
-xml +=     <titel>${escapeXML(t.title)}</titel>\n;
-xml +=     <interpret>${escapeXML(t.artist)}</interpret>\n;
-xml +=     <jahr>${escapeXML(t.year)}</jahr>\n;
-xml +=     <cover>${escapeXML(t.cover)}</cover>\n;
-xml +=     <infos>${escapeXML(t.note)}</infos>\n;
-xml +=   </song>\n;
-});
-xml += </quizSession>;
-const a = document.createElement("a");
-a.href = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
-a.download = ${sessionName}.xml;
-a.click();
-}
-// --- PLAYER STEUERUNG ---
-function startSession(list) {
-tracks = list;
-currentIndex = 0;
-document.getElementById('bar-title').textContent = Session: #${sessionName};
-document.getElementById('no-session-hint').classList.add('hidden');
-document.getElementById('active-player').classList.remove('hidden');
-switchView('play');
-prepareTrack(0, true);
-}
-async function prepareTrack(idx, autoPlay = false) {
-const t = tracks[idx];
-if (!t) return;
-document.getElementById('overlay').classList.remove('hidden');
-document.getElementById('reveal-info').classList.add('hidden');
-document.getElementById('round-info').textContent = Track ${idx + 1} von ${tracks.length};
-document.getElementById('album-cover').src = t.cover || "";
-document.getElementById('song-title').textContent = t.title;
-document.getElementById('song-artist').textContent = t.artist;
-document.getElementById('song-year').textContent = t.year || "—";
-const hasNote = !!t.note;
-document.getElementById('note-label').classList.toggle('hidden', !hasNote);
-document.getElementById('song-note').classList.toggle('hidden', !hasNote);
-document.getElementById('song-note').textContent = t.note;
-if (autoPlay) {
-await startTrackOnSpotify(t);
-}
-}
-async function startTrackOnSpotify(t) {
-const token = getToken();
-if (!token) {
-toast("Bitte unter 'Setup' mit Spotify verbinden");
-return;
-}
-const res = await fetch("spotify.com", {
-method: "PUT",
-headers: { Authorization: Bearer ${token}, "Content-Type": "application/json" },
-body: JSON.stringify({
-uris: [t.uri],
-position_ms: (t.start || 0) * 1000
-})
-});
-if (res.status === 404) {
-alert("Kein aktives Spotify-Gerät gefunden. Bitte öffne kurz die Spotify-App auf deinem Gerät.");
-}
-}
-async function spotifyPlay() {
-const token = getToken();
-if (!token) return;
-// Prüfen, ob schon der richtige Track läuft oder neu gestartet werden muss
-const stateRes = await fetch("spotify.com", {
-headers: { Authorization: Bearer ${token} }
-});
-if (stateRes.status === 200) {
-const state = await stateRes.json();
-if (state.item && state.item.uri === tracks[currentIndex].uri) {
-await fetch("spotify.com", {
-method: "PUT",
-headers: { Authorization: Bearer ${token} }
-});
-return;
-}
-}
-await startTrackOnSpotify(tracks[currentIndex]);
-}
-async function spotifyPause() {
-const token = getToken();
-if (!token) return;
-await fetch("spotify.com", {
-method: "PUT",
-headers: { Authorization: Bearer ${token} }
-});
-}
-async function spotifyRestart() {
-await startTrackOnSpotify(tracks[currentIndex]);
-}
-function revealSong() {
-document.getElementById('overlay').classList.add('hidden');
-document.getElementById('reveal-info').classList.remove('hidden');
-}
-function nextSong() {
-if (currentIndex + 1 < tracks.length) {
-currentIndex++;
-prepareTrack(currentIndex, true);
-} else {
-toast("Ende der Playlist erreicht");
-}
-}
-// --- EDITOR ---
-function reshuffleTracks() {
-if (tracks.length < 2) return;
-tracks = shuffle(tracks);
-currentIndex = 0;
-renderEditor();
-toast("Liste neu gemischt");
-}
-function renderEditor() {
-document.getElementById('edit-count').textContent = tracks.length;
-const box = document.getElementById('edit-list');
-box.innerHTML = "";
-tracks.forEach((t, i) => {
-const div = document.createElement('div');
-div.className = 'item';
-div.innerHTML = <div class="item-top"> <b>${i + 1}. ${t.title} — ${t.artist}</b> <button class="btn btn-sm" onclick="removeTrack(${i})">Entfernen</button> </div> <div class="row"> <input type="number" min="0" style="max-width:90px;" value="${t.start || 0}" placeholder="Start (s)" onchange="tracks[${i}].start=parseInt(this.value||0,10)"> <input type="text" value="${t.note.replace(/"/g, '&quot;')}" placeholder="Optionale Notiz für Auflösung..." onchange="tracks[${i}].note=this.value"> </div>;
-box.appendChild(div);
-});
-}
-function removeTrack(i) {
-if (tracks.length <= 1) return;
-tracks.splice(i, 1);
-renderEditor();
-}
+  async function sha256(plain) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(plain);
+    return window.crypto.subtle.digest('SHA-256', data);
+  }
+
+  function base64encode(input) {
+    return btoa(String.fromCharCode(...new Uint8Array(input)))
+      .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  }
+
+  async function loginWithSpotify() {
+    if (CLIENT_ID === "1c87c7e298ac4942809aed86f55b1bcc") {
+      alert("Bitte trage zuerst deine Spotify Client ID im Code ein!");
+      return;
+    }
+    const codeVerifier = generateRandomString(64);
+    const hashed = await sha256(codeVerifier);
+    const codeChallenge = base64encode(hashed);
+
+    localStorage.setItem('spotify_code_verifier', codeVerifier);
+
+    const authUrl = new URL("https://spotify.com");
+    authUrl.searchParams.append("response_type", "code");
+    authUrl.searchParams.append("client_id", CLIENT_ID);
+    authUrl.searchParams.append("scope", SCOPES);
+    authUrl.searchParams.append("code_challenge_method", "S256");
+    authUrl.searchParams.append("code_challenge", codeChallenge);
+    authUrl.searchParams.append("redirect_uri", REDIRECT_URI);
+
+    window.location.href = authUrl.toString();
+  }
+
+  async function exchangeCodeForToken(code) {
+    const codeVerifier = localStorage.getItem('spotify_code_verifier');
+    const response = await fetch("https://spotify.com", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: CLIENT_ID,
+        grant_type: "authorization_code",
+        code: code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: codeVerifier,
+      }),
+    });
+
+    const data = await response.json();
+    if (data.access_token) {
+      localStorage.setItem('spotify_access_token', data.access_token);
+      localStorage.setItem('spotify_token_expires', Date.now() + (data.expires_in * 1000));
+      // Code aus der URL entfernen
+      window.history.replaceState({}, document.title, REDIRECT_URI);
+      initApp();
+    } else {
+      alert("Spotify-Anmeldung fehlgeschlagen.");
+    }
+  }
+
+  function getAccessToken() {
+    const token = localStorage.getItem('spotify_access_token');
+    const expires = localStorage.getItem('spotify_token_expires');
+    if (!token || !expires || Date.now() > Number(expires)) {
+      return null;
+    }
+    return token;
+  }
+
+  function logout() {
+    localStorage.removeItem('spotify_access_token');
+    localStorage.removeItem('spotify_token_expires');
+    location.reload();
+  }
+
+  // --- INITIALISIERUNG ---
+  window.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const code = urlParams.get('code');
+    if (code) {
+      exchangeCodeForToken(code);
+    } else {
+      initApp();
+    }
+  });
+
+  function initApp() {
+    const token = getAccessToken();
+    if (token) {
+      document.getElementById('status-bar').textContent = "✅ Mit Spotify verbunden";
+      document.getElementById('login-panel').classList.add('hidden');
+      document.getElementById('setup-panel').classList.remove('hidden');
+    } else {
+      document.getElementById('status-bar').textContent = "Nicht verbunden";
+      document.getElementById('login-panel').classList.remove('hidden');
+      document.getElementById('setup-panel').classList.add('hidden');
+    }
+  }
+
+  // --- PLAYLIST LADEN & MISCHEN ---
+  function extractPlaylistId(url) {
+    const match = url.match(/playlist\/([a-zA-Z0-9]+)/);
+    return match ? match[1] : null;
+  }
+
+  function shuffleArray(array) {
+    const copy = [...array];
+    for (let i = copy.length - 1; i > 0; i--) { 
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+      }
+      async function startPlaylistQuiz() {
+      const url = document.getElementById('playlist-url').value.trim();
+      const playlistId = extractPlaylistId(url);
+      if (!playlistId) {
+      alert("Bitte einen gültigen Spotify-Playlist-Link einfügen.");
+      return;
+      }
+      const token = getAccessToken();
+      if (!token) return initApp();
+      try {
+      const res = await fetch(https://spotify.com{playlistId}/tracks?limit=100, {
+      headers: { Authorization: Bearer ${token} }
+      });
+      const data = await res.json();
+      if (!data.items || data.items.length === 0) {
+      alert("Keine Songs in dieser Playlist gefunden.");
+      return;
+      }
+      // Metadaten auslesen (Titel, Künstler, Cover, Erscheinungsjahr)
+      const parsed = data.items
+      .filter(item => item.track && item.track.uri)
+      .map(item => ({
+      uri: item.track.uri,
+      title: item.track.name,
+      artist: item.track.artists.map(a => a.name).join(", "),
+      cover: item.track.album.images[0]?.url || "",
+      year: (item.track.album.release_date || "").slice(0, 4)
+      }));
+      tracks = shuffleArray(parsed);
+      currentIndex = 0;
+      document.getElementById('setup-panel').classList.add('hidden');
+      document.getElementById('game-panel').classList.remove('hidden');
+      playTrackAtIndex(0);
+      } catch (e) {
+      alert("Fehler beim Laden der Spotify-Playlist.");
+      }
+      }
+      // --- SPOTIFY CONNECT STEUERUNG ---
+      async function playTrackAtIndex(index) {
+      const track = tracks[index];
+      if (!track) return;
+      // Overlay wieder aktivieren & Infos verstecken
+      document.getElementById('overlay').classList.remove('hidden');
+      document.getElementById('info-box').classList.add('hidden');
+      document.getElementById('round-label').textContent = Runde ${index + 1} von ${tracks.length};
+      // Auflösungsdaten schon im Hintergrund vorbereiten
+      document.getElementById('album-cover').src = track.cover;
+      document.getElementById('song-title').textContent = track.title;
+      document.getElementById('song-artist').textContent = track.artist;
+      document.getElementById('song-year').textContent = track.year ? Jahr: ${track.year} : "Jahr unbekannt";
+      const token = getAccessToken();
+      const res = await fetch("spotify.com", {
+      method: "PUT",
+      headers: {
+      Authorization: Bearer ${token},
+      "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ uris: [track.uri] })
+      });
+      if (res.status === 404) {
+      alert("Kein aktives Spotify-Gerät gefunden! Öffne kurz die Spotify-App auf deinem Gerät, spiele 1 Sekunde an und drücke dann hier auf '▶ Play'.");
+      }
+      }
+      async function spotifyCommand(action) {
+      const token = getAccessToken();
+      const track = tracks[currentIndex];
+      const body = (action === 'play' && track) ? JSON.stringify({ uris: [track.uri] }) : undefined;
+      // Bei 'play' ohne Neustart einfach fortsetzen, falls bereits pausiert
+      const endpoint = action === 'play'
+      ? "spotify.com"
+      : "spotify.com";
+      const res = await fetch(endpoint, {
+      method: "PUT",
+      headers: { Authorization: Bearer ${token} }
+      });
+      if (res.status === 404) {
+      alert("Bitte öffne kurz die Spotify-App auf deinem Gerät, damit es aktiv wird.");
+      }
+      }
+      async function restartTrack() {
+      const token = getAccessToken();
+      await fetch("spotify.com", {
+      method: "PUT",
+      headers: { Authorization: Bearer ${token} }
+      });
+      spotifyCommand('play');
+      }
+      function revealCurrentSong() {
+      document.getElementById('overlay').classList.add('hidden');
+      document.getElementById('info-box').classList.remove('hidden');
+      }
+      function playNextTrack() {
+      if (currentIndex + 1 < tracks.length) {
+      currentIndex++;
+      playTrackAtIndex(currentIndex);
+      } else {
+      alert("Ende der Playlist erreicht!");
+      }
+      }
+      function showSetup() {
+      spotifyCommand('pause');
+      document.getElementById('game-panel').classList.add('hidden');
+      document.getElementById('setup-panel').classList.remove('hidden');
+      }
+
+  
